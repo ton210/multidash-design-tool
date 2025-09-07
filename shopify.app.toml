@@ -1,8 +1,8 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
-name = "qstomize-design-app"
-client_id = "your-client-id-here"
-application_url = "https://your-app-url.herokuapp.com"
+name = "multidash-design-tool"
+client_id = "55552b0fad06114f2e3db0c2e26cdfd9"
+application_url = "https://multidash-design-tool-fa81e97d8b1c.herokuapp.com"
 embedded = true
 
 [access_scopes]
@@ -11,8 +11,8 @@ scopes = "write_products,read_products,write_orders,read_orders,write_customers,
 
 [auth]
 redirect_urls = [
-  "https://your-app-url.herokuapp.com/auth/callback",
-  "https://your-app-url.herokuapp.com/auth/shopify/callback",
+  "https://multidash-design-tool-fa81e97d8b1c.herokuapp.com/auth/callback",
+  "https://multidash-design-tool-fa81e97d8b1c.herokuapp.com/auth/shopify/callback",
   "https://localhost:3000/auth/callback",
   "https://localhost:3000/auth/shopify/callback"
 ]
