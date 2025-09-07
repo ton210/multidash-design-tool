@@ -1,0 +1,355 @@
+// ========================================
+// QSTOMIZE DESIGN APP DATABASE SCHEMA
+// ========================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Session storage for Shopify app
+model Session {
+  id          String    @id
+  shop        String
+  state       String
+  isOnline    Boolean   @default(false)
+  scope       String?
+  expires     DateTime?
+  accessToken String
+  userId      BigInt?
+  firstName   String?
+  lastName    String?
+  email       String?
+  accountOwner Boolean  @default(false)
+  locale      String?
+  collaborator Boolean? @default(false)
+  emailVerified Boolean? @default(false)
+  
+  @@map("sessions")
+}
+
+// Shops that have installed the app
+model Shop {
+  id          String   @id @default(cuid())
+  domain      String   @unique
+  name        String
+  email       String?
+  currency    String   @default("USD")
+  timezone    String   @default("UTC")
+  plan        String?
+  
+  // App configuration
+  isActive    Boolean  @default(true)
+  settings    Json?    @default("{}")
+  
+  // Timestamps
+  installedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  products    Product[]
+  designs     Design[]
+  orders      Order[]
+  templates   Template[]
+  
+  @@map("shops")
+}
+
+// Products with design capabilities
+model Product {
+  id          String   @id @default(cuid())
+  shopId      String
+  productId   BigInt   @unique // Shopify product ID
+  title       String
+  handle      String
+  
+  // Design configuration
+  designConfig Json?   // Background/mask images, clip bounds, etc.
+  isActive     Boolean @default(true)
+  
+  // Pricing configuration
+  pricingRules Json?   // Volume pricing tiers
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  variants    ProductVariant[]
+  designs     Design[]
+  templates   Template[]
+  
+  @@map("products")
+}
+
+// Product variants with specific design settings
+model ProductVariant {
+  id           String   @id @default(cuid())
+  productId    String
+  variantId    BigInt   @unique // Shopify variant ID
+  title        String?
+  sku          String?
+  price        Decimal  @db.Decimal(10, 2)
+  
+  // Design specific settings
+  designData   Json?    // Background image, mask, clip bounds
+  volumeTiers  Json?    // Volume pricing tiers
+  
+  // Timestamps
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relations
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  designs      Design[]
+  
+  @@map("product_variants")
+}
+
+// Customer designs
+model Design {
+  id            String   @id @default(cuid())
+  shopId        String
+  productId     String?
+  variantId     String?
+  
+  // Design data
+  name          String?
+  canvasData    Json     // Full canvas JSON with all objects
+  previewUrl    String   // Cloudinary URL for preview image
+  thumbnailUrl  String?  // Smaller preview
+  
+  // Customer information
+  customerId    BigInt?  // Shopify customer ID
+  customerEmail String?
+  sessionId     String?  // For anonymous users
+  
+  // Design metadata
+  elementCount  Int      @default(0)
+  hasText       Boolean  @default(false)
+  hasImages     Boolean  @default(false)
+  complexity    String   @default("simple") // simple, medium, complex
+  
+  // Status
+  status        String   @default("draft") // draft, saved, ordered
+  isPublic      Boolean  @default(false)   // Can be used as template
+  
+  // Timestamps
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  shop          Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product       Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant       ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  orders        OrderItem[]
+  
+  @@map("designs")
+}
+
+// Design templates
+model Template {
+  id           String   @id @default(cuid())
+  shopId       String
+  productId    String?
+  
+  // Template data
+  name         String
+  description  String?
+  category     String   @default("general") // general, business, wedding, etc.
+  canvasData   Json     // Template canvas data
+  previewUrl   String   // Preview image
+  thumbnailUrl String?
+  
+  // Template settings
+  isActive     Boolean  @default(true)
+  isPremium    Boolean  @default(false)
+  price        Decimal? @db.Decimal(10, 2)
+  
+  // Usage stats
+  usageCount   Int      @default(0)
+  
+  // Timestamps
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relations
+  shop         Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product      Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  
+  @@map("templates")
+}
+
+// Orders with custom designs
+model Order {
+  id           String   @id @default(cuid())
+  shopId       String
+  orderId      BigInt   @unique // Shopify order ID
+  orderNumber  String
+  
+  // Customer info
+  customerId   BigInt?
+  customerEmail String?
+  
+  // Order status
+  status       String   // pending, processing, fulfilled, cancelled
+  totalAmount  Decimal  @db.Decimal(10, 2)
+  
+  // Timestamps
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relations
+  shop         Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  items        OrderItem[]
+  
+  @@map("orders")
+}
+
+// Individual order items with designs
+model OrderItem {
+  id           String   @id @default(cuid())
+  orderId      String
+  designId     String?
+  
+  // Line item details
+  lineItemId   BigInt   // Shopify line item ID
+  productId    BigInt
+  variantId    BigInt
+  quantity     Int
+  price        Decimal  @db.Decimal(10, 2)
+  
+  // Design specific
+  designData   Json?    // Snapshot of design at order time
+  previewUrl   String?  // Design preview
+  
+  // Production status
+  productionStatus String @default("pending") // pending, printing, shipped
+  
+  // Timestamps
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relations
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  design       Design?  @relation(fields: [designId], references: [id], onDelete: SetNull)
+  
+  @@map("order_items")
+}
+
+// Discount codes generated by the app
+model DiscountCode {
+  id           String   @id @default(cuid())
+  shopId       String?
+  
+  // Discount details
+  code         String   @unique
+  priceRuleId  BigInt?  // Shopify price rule ID
+  discountId   BigInt?  // Shopify discount code ID
+  
+  // Discount configuration
+  type         String   // percentage, fixed_amount
+  value        Decimal  @db.Decimal(10, 2)
+  description  String?
+  
+  // Usage limits
+  usageLimit   Int?     @default(1)
+  usedCount    Int      @default(0)
+  
+  // Validity
+  startsAt     DateTime
+  expiresAt    DateTime?
+  isActive     Boolean  @default(true)
+  
+  // Context
+  cartData     Json?    // Cart data when discount was created
+  customProducts Int    @default(0) // Number of custom products
+  
+  // Timestamps
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  @@map("discount_codes")
+}
+
+// Volume pricing rules
+model VolumeRule {
+  id           String   @id @default(cuid())
+  shopId       String
+  
+  // Target
+  productId    BigInt?  // If null, applies to all products
+  variantId    BigInt?  // If null, applies to all variants of product
+  
+  // Rule configuration
+  name         String
+  isActive     Boolean  @default(true)
+  
+  // Pricing tiers (stored as JSON array)
+  tiers        Json     // [{ min_quantity: 10, discount_type: "percentage", discount_value: 10 }]
+  
+  // Additional settings
+  loyaltyMultiplier Decimal? @db.Decimal(3, 2) @default(1.00)
+  customPricing     Json?    // Additional pricing for custom products
+  
+  // Timestamps
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  @@map("volume_rules")
+}
+
+// App analytics and metrics
+model Analytics {
+  id          String   @id @default(cuid())
+  shopId      String
+  date        DateTime @db.Date
+  
+  // Design metrics
+  designsCreated     Int @default(0)
+  designsCompleted   Int @default(0)
+  templatesUsed      Int @default(0)
+  avgComplexity      Decimal? @db.Decimal(3, 2)
+  
+  // Revenue metrics
+  revenue            Decimal @default(0) @db.Decimal(10, 2)
+  discountAmount     Decimal @default(0) @db.Decimal(10, 2)
+  avgOrderValue      Decimal @default(0) @db.Decimal(10, 2)
+  
+  // Usage metrics
+  uniqueUsers        Int @default(0)
+  sessions           Int @default(0)
+  mobileUsers        Int @default(0)
+  
+  // Performance metrics
+  avgLoadTime        Int? // milliseconds
+  conversionRate     Decimal? @db.Decimal(5, 4)
+  
+  @@unique([shopId, date])
+  @@map("analytics")
+}
+
+// App logs for debugging
+model AppLog {
+  id        String   @id @default(cuid())
+  shopId    String?
+  level     String   // info, warn, error, debug
+  message   String
+  context   Json?    // Additional context data
+  
+  // Request context
+  userId    String?
+  sessionId String?
+  ip        String?
+  userAgent String?
+  
+  createdAt DateTime @default(now())
+  
+  @@index([shopId, level, createdAt])
+  @@map("app_logs")
+}

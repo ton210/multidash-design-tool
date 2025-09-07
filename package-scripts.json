@@ -1,0 +1,66 @@
+{
+  "scripts": {
+    "dev": "shopify app dev",
+    "build": "shopify app build",
+    "deploy": "./deploy.sh",
+    "deploy:heroku": "git push heroku main",
+    "deploy:vercel": "vercel --prod",
+    "deploy:docker": "docker build -t qstomize-design-app .",
+    "start": "node app.js",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "test:e2e": "cypress run",
+    "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
+    "lint:fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:seed": "node prisma/seed.js",
+    "db:studio": "prisma studio",
+    "db:reset": "prisma migrate reset",
+    "postinstall": "prisma generate",
+    "heroku-postbuild": "npm run build && npm run db:migrate:deploy",
+    "clean": "rm -rf dist/ .next/ node_modules/.cache/",
+    "analyze": "npm audit && npm outdated",
+    "security": "npm audit --audit-level high",
+    "performance": "lighthouse --output=html --output-path=./lighthouse-report.html",
+    "docker:build": "docker build -t qstomize-design-app .",
+    "docker:run": "docker run -p 3000:3000 qstomize-design-app",
+    "docker:compose": "docker-compose up -d",
+    "docker:compose:dev": "docker-compose -f docker-compose.dev.yml up",
+    "logs:heroku": "heroku logs --tail",
+    "logs:vercel": "vercel logs",
+    "logs:docker": "docker logs qstomize-app -f"
+  },
+  "deployment": {
+    "heroku": {
+      "commands": [
+        "heroku create qstomize-design-app",
+        "heroku addons:create heroku-postgresql:mini",
+        "heroku addons:create heroku-redis:mini",
+        "git push heroku main",
+        "heroku run npx prisma migrate deploy"
+      ]
+    },
+    "vercel": {
+      "commands": [
+        "vercel",
+        "vercel env add SHOPIFY_API_KEY",
+        "vercel env add SHOPIFY_API_SECRET",
+        "vercel env add DATABASE_URL",
+        "vercel --prod"
+      ]
+    },
+    "shopify": {
+      "commands": [
+        "shopify app init qstomize-design-app",
+        "shopify app dev",
+        "shopify app deploy"
+      ]
+    }
+  }
+}

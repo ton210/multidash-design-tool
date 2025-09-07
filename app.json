@@ -1,0 +1,90 @@
+{
+  "name": "Qstomize Design App",
+  "description": "Comprehensive design tool for Shopify like Zakeke with bulk pricing functionality",
+  "keywords": [
+    "shopify",
+    "design-tool",
+    "customization",
+    "bulk-pricing",
+    "zakeke",
+    "ecommerce"
+  ],
+  "website": "https://qstomize.com",
+  "repository": "https://github.com/your-username/qstomize-design-app",
+  "logo": "https://qstomize.com/logo.png",
+  "success_url": "/",
+  "env": {
+    "SHOPIFY_API_KEY": {
+      "description": "Your Shopify App API Key from Partner Dashboard",
+      "required": true
+    },
+    "SHOPIFY_API_SECRET": {
+      "description": "Your Shopify App API Secret from Partner Dashboard",
+      "required": true
+    },
+    "SHOPIFY_APP_URL": {
+      "description": "The URL where your app is hosted (will be set automatically)",
+      "required": false
+    },
+    "SCOPES": {
+      "description": "Shopify API scopes your app needs",
+      "value": "read_products,write_products,read_orders,write_orders,read_customers,write_customers,read_files,write_files,read_discounts,write_discounts",
+      "required": true
+    },
+    "SESSION_SECRET": {
+      "description": "A random string to secure sessions",
+      "generator": "secret",
+      "required": true
+    },
+    "CLOUDINARY_CLOUD_NAME": {
+      "description": "Cloudinary cloud name for image storage",
+      "required": true
+    },
+    "CLOUDINARY_API_KEY": {
+      "description": "Cloudinary API key",
+      "required": true
+    },
+    "CLOUDINARY_API_SECRET": {
+      "description": "Cloudinary API secret",
+      "required": true
+    },
+    "NODE_ENV": {
+      "description": "Node environment",
+      "value": "production",
+      "required": true
+    },
+    "ENABLE_ADVANCED_FEATURES": {
+      "description": "Enable advanced design features",
+      "value": "true",
+      "required": false
+    },
+    "ENABLE_BULK_PRICING": {
+      "description": "Enable bulk pricing functionality",
+      "value": "true",
+      "required": false
+    }
+  },
+  "formation": {
+    "web": {
+      "quantity": 1,
+      "size": "basic"
+    }
+  },
+  "addons": [
+    {
+      "plan": "heroku-postgresql:mini"
+    },
+    {
+      "plan": "heroku-redis:mini"
+    }
+  ],
+  "buildpacks": [
+    {
+      "url": "heroku/nodejs"
+    }
+  ],
+  "stack": "heroku-22",
+  "scripts": {
+    "postdeploy": "npx prisma migrate deploy && npx prisma generate"
+  }
+}
