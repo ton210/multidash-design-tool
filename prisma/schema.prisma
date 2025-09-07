@@ -51,10 +51,11 @@ model Shop {
   updatedAt   DateTime @updatedAt
   
   // Relations
-  products    Product[]
-  designs     Design[]
-  orders      Order[]
-  templates   Template[]
+  products     Product[]
+  designs      Design[]
+  orders       Order[]
+  templates    Template[]
+  subscription Subscription?
   
   @@map("shops")
 }
@@ -332,6 +333,75 @@ model Analytics {
   
   @@unique([shopId, date])
   @@map("analytics")
+}
+
+// Subscription management
+model Subscription {
+  id          String   @id @default(cuid())
+  shopId      String   @unique
+  
+  // Shopify subscription details
+  shopifySubscriptionId BigInt   @unique
+  name        String
+  status      String   @default("pending") // pending, active, cancelled, expired
+  
+  // Plan details
+  planType    String   // starter, professional, enterprise
+  price       Decimal  @db.Decimal(10, 2)
+  currency    String   @default("USD")
+  billingInterval String @default("monthly") // monthly, yearly
+  
+  // Plan configuration
+  limits      Json     // { designs_per_month: 50, storage_gb: 2, etc. }
+  features    Json     // Array of feature names
+  
+  // Billing periods
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  trialEnd          DateTime?
+  
+  // Status tracking
+  isActive    Boolean  @default(false)
+  activatedAt DateTime?
+  cancelledAt DateTime?
+  
+  // Timestamps
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  usageRecords UsageRecord[]
+  
+  @@map("subscriptions")
+}
+
+// Usage tracking for billing
+model UsageRecord {
+  id             String   @id @default(cuid())
+  subscriptionId String
+  
+  // Usage details
+  feature        String   // design_creation, api_call, storage_used, etc.
+  quantity       Int      @default(1)
+  unit           String   @default("count") // count, mb, gb, etc.
+  
+  // Billing context
+  billingPeriod  DateTime @db.Date
+  cost           Decimal? @db.Decimal(10, 4) // For usage-based billing
+  
+  // Metadata
+  metadata       Json?    // Additional context
+  
+  // Timestamps
+  recordedAt     DateTime @default(now())
+  
+  // Relations
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  
+  @@index([subscriptionId, billingPeriod])
+  @@index([feature, billingPeriod])
+  @@map("usage_records")
 }
 
 // App logs for debugging

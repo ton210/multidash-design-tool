@@ -3,47 +3,16 @@ import { readFileSync } from "fs";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import { shopifyApp, DeliveryMethod } from "@shopify/shopify-app-remix/server";
-import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
-import { restResources } from "@shopify/shopify-api/rest/admin/2024-01";
 
 import { prisma } from "./prisma/db.js";
+import { shopify, authenticate } from "./app/middleware/auth.js";
+import { trackUsage, enforceLimit, requireActiveBilling } from "./app/middleware/billing.js";
 import designRoutes from "./app/routes/design.js";
 import webhookRoutes from "./app/routes/webhooks.js";
 import discountRoutes from "./app/routes/discounts.js";
+import billingRoutes from "./app/routes/billing.js";
 
 dotenv.config();
-
-const DB_PATH = `${process.cwd()}/prisma/dev.sqlite`;
-
-const shopify = shopifyApp({
-  apiKey: process.env.SHOPIFY_API_KEY,
-  apiSecretKey: process.env.SHOPIFY_API_SECRET || "",
-  apiVersion: "2024-01",
-  scopes: process.env.SCOPES?.split(",") || [
-    "read_products",
-    "write_products", 
-    "read_orders",
-    "write_orders",
-    "read_customers",
-    "write_customers",
-    "read_files",
-    "write_files",
-    "read_discounts",
-    "write_discounts"
-  ],
-  appUrl: process.env.SHOPIFY_APP_URL || "",
-  authPathPrefix: "/auth",
-  sessionStorage: new PrismaSessionStorage(prisma),
-  distribution: "ShopifyAppStore",
-  restResources,
-  webhooks: {
-    APP_UNINSTALLED: {
-      deliveryMethod: DeliveryMethod.Http,
-      callbackUrl: "/api/webhooks"
-    }
-  }
-});
 
 const app = express();
 
@@ -64,10 +33,11 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// API Routes
-app.use('/api/design', designRoutes);
-app.use('/api/webhooks', webhookRoutes);
-app.use('/api/discounts', discountRoutes);
+// API Routes with proper authentication and billing
+app.use('/api/design', authenticate.admin(), trackUsage('design_creation'), designRoutes);
+app.use('/api/webhooks', authenticate.webhook(), webhookRoutes);
+app.use('/api/discounts', authenticate.admin(), trackUsage('discount_creation'), discountRoutes);
+app.use('/billing', billingRoutes);
 
 // Shopify auth routes
 app.get(shopify.config.auth.path, shopify.auth.begin());
@@ -77,9 +47,9 @@ app.get(
   shopify.redirectToShopifyOrAppRoot()
 );
 
-// Main app route
-app.get('/', shopify.authenticate.admin(), async (req, res) => {
-  const { admin, session } = await shopify.authenticate.admin(req);
+// Main app route with billing check
+app.get('/', authenticate.admin(), async (req, res) => {
+  const { admin, session } = req;
   
   const response = await admin.graphql(`
     #graphql

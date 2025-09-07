@@ -6,6 +6,7 @@ import express from 'express';
 import { prisma } from '../../prisma/db.js';
 import { v2 as cloudinary } from 'cloudinary';
 import multer from 'multer';
+import { trackUsage, enforceLimit, usageHelpers } from '../middleware/billing.js';
 import sharp from 'sharp';
 
 const router = express.Router();
@@ -37,7 +38,7 @@ const upload = multer({
 // ========================================
 
 // Save a design
-router.post('/save', async (req, res) => {
+router.post('/save', enforceLimit('design_creation', 'Design creation limit reached. Please upgrade your plan.'), async (req, res) => {
   try {
     const {
       name,
@@ -283,7 +284,7 @@ router.delete('/:designId', async (req, res) => {
 // ========================================
 
 // Upload user images
-router.post('/upload-image', upload.single('image'), async (req, res) => {
+router.post('/upload-image', trackUsage('image_upload'), upload.single('image'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No image file provided' });
@@ -391,7 +392,7 @@ router.post('/upload-preview', async (req, res) => {
 // ========================================
 
 // Get templates
-router.get('/templates/:category?', async (req, res) => {
+router.get('/templates/:category?', enforceLimit('premium_templates', 'Premium templates require Professional or Enterprise plan.'), async (req, res) => {
   try {
     const { category } = req.params;
     const { productId, limit = 20 } = req.query;

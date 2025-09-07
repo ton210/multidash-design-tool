@@ -14,6 +14,102 @@ const verifyShopifyWebhook = (req, res, next) => {
   next();
 };
 
+// ========================================
+// BILLING WEBHOOKS
+// ========================================
+
+// App subscription update webhook
+router.post('/subscriptions/update', verifyShopifyWebhook, async (req, res) => {
+  try {
+    const subscription = req.body;
+    const shop = req.get('X-Shopify-Shop-Domain');
+    
+    const shopRecord = await prisma.shop.findFirst({
+      where: { domain: shop }
+    });
+    
+    if (shopRecord) {
+      // Update subscription status
+      await prisma.subscription.updateMany({
+        where: {
+          shopId: shopRecord.id,
+          shopifySubscriptionId: BigInt(subscription.id)
+        },
+        data: {
+          status: subscription.status.toLowerCase(),
+          isActive: subscription.status === 'ACTIVE',
+          currentPeriodEnd: subscription.current_period_end ? new Date(subscription.current_period_end) : null,
+          updatedAt: new Date()
+        }
+      });
+      
+      // Log subscription update
+      await prisma.appLog.create({
+        data: {
+          shopId: shopRecord.id,
+          level: 'info',
+          message: `Subscription updated: ${subscription.status}`,
+          context: {
+            subscriptionId: subscription.id,
+            status: subscription.status,
+            shop
+          }
+        }
+      });
+    }
+    
+    res.status(200).send('OK');
+  } catch (error) {
+    console.error('Subscription update webhook error:', error);
+    res.status(500).send('Error');
+  }
+});
+
+// App subscription cancelled webhook
+router.post('/subscriptions/cancelled', verifyShopifyWebhook, async (req, res) => {
+  try {
+    const subscription = req.body;
+    const shop = req.get('X-Shopify-Shop-Domain');
+    
+    const shopRecord = await prisma.shop.findFirst({
+      where: { domain: shop }
+    });
+    
+    if (shopRecord) {
+      await prisma.subscription.updateMany({
+        where: {
+          shopId: shopRecord.id,
+          shopifySubscriptionId: BigInt(subscription.id)
+        },
+        data: {
+          status: 'cancelled',
+          isActive: false,
+          cancelledAt: new Date()
+        }
+      });
+      
+      // Log cancellation
+      await prisma.appLog.create({
+        data: {
+          shopId: shopRecord.id,
+          level: 'warn',
+          message: `Subscription cancelled`,
+          context: {
+            subscriptionId: subscription.id,
+            shop,
+            reason: subscription.cancellation_reason
+          }
+        }
+      });
+    }
+    
+    res.status(200).send('OK');
+  } catch (error) {
+    console.error('Subscription cancel webhook error:', error);
+    res.status(500).send('Error');
+  }
+});
+
 // App uninstalled webhook
 router.post('/app/uninstalled', verifyShopifyWebhook, async (req, res) => {
   try {
